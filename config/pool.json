@@ -1,271 +1,5 @@
 [
   {
-    "code": "FG0",
-    "prefix": "FG",
-    "exch": "czce",
-    "name": "玻璃",
-    "mult": 20,
-    "tick": 1,
-    "rate": 0.12,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 6,
-    "av": 1133168,
-    "dep": 34.34,
-    "margin1": 2408,
-    "contract": "FG701"
-  },
-  {
-    "code": "SA0",
-    "prefix": "SA",
-    "exch": "czce",
-    "name": "纯碱",
-    "mult": 20,
-    "tick": 1,
-    "rate": 0.12,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 3.5,
-    "av": 1335766,
-    "dep": 32.73,
-    "margin1": 2630,
-    "contract": "SA701"
-  },
-  {
-    "code": "MA0",
-    "prefix": "MA",
-    "exch": "czce",
-    "name": "甲醇",
-    "mult": 10,
-    "tick": 1,
-    "rate": 0.08,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 2,
-    "av": 2610849,
-    "dep": 27.14,
-    "margin1": 3050,
-    "contract": "MA701"
-  },
-  {
-    "code": "TA0",
-    "prefix": "TA",
-    "exch": "czce",
-    "name": "PTA",
-    "mult": 5,
-    "tick": 2,
-    "rate": 0.07,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 3,
-    "av": 1191059,
-    "dep": 28.86,
-    "margin1": 2573,
-    "contract": "TA701"
-  },
-  {
-    "code": "SR0",
-    "prefix": "SR",
-    "exch": "czce",
-    "name": "白糖",
-    "mult": 10,
-    "tick": 1,
-    "rate": 0.07,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 3,
-    "av": 384707,
-    "dep": 25.68,
-    "margin1": 4448,
-    "contract": "SR701"
-  },
-  {
-    "code": "CF0",
-    "prefix": "CF",
-    "exch": "czce",
-    "name": "棉花",
-    "mult": 5,
-    "tick": 5,
-    "rate": 0.07,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 4.3,
-    "av": 392066,
-    "dep": 40.91,
-    "margin1": 6522,
-    "contract": "CF701"
-  },
-  {
-    "code": "AP0",
-    "prefix": "AP",
-    "exch": "czce",
-    "name": "苹果",
-    "mult": 10,
-    "tick": 1,
-    "rate": 0.1,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 5,
-    "av": 320970,
-    "dep": 11.14,
-    "margin1": 6864,
-    "contract": "AP701"
-  },
-  {
-    "code": "OI0",
-    "prefix": "OI",
-    "exch": "czce",
-    "name": "菜油",
-    "mult": 10,
-    "tick": 1,
-    "rate": 0.07,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 2,
-    "av": 274231,
-    "dep": 30.75,
-    "margin1": 8390,
-    "contract": "OI701"
-  },
-  {
-    "code": "SM0",
-    "prefix": "SM",
-    "exch": "czce",
-    "name": "锰硅",
-    "mult": 5,
-    "tick": 2,
-    "rate": 0.09,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 3,
-    "av": 210668,
-    "dep": 10.51,
-    "margin1": 3056,
-    "contract": "SM701"
-  },
-  {
-    "code": "SH0",
-    "prefix": "SH",
-    "exch": "czce",
-    "name": "烧碱",
-    "mult": 30,
-    "tick": 1,
-    "rate": 0.08,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 2,
-    "av": 553740,
-    "dep": 11.94,
-    "margin1": 4346,
-    "contract": "SH701"
-  },
-  {
-    "code": "C0",
-    "prefix": "C",
-    "exch": "dce",
-    "name": "玉米",
-    "mult": 10,
-    "tick": 1,
-    "rate": 0.07,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 1.2,
-    "av": 522552,
-    "dep": 22.28,
-    "margin1": 1893,
-    "contract": "C2701"
-  },
-  {
-    "code": "EG0",
-    "prefix": "EG",
-    "exch": "dce",
-    "name": "乙二醇",
-    "mult": 10,
-    "tick": 1,
-    "rate": 0.08,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 3,
-    "av": 809468,
-    "dep": 13.13,
-    "margin1": 4678,
-    "contract": "EG2701"
-  },
-  {
-    "code": "I0",
-    "prefix": "I",
-    "exch": "dce",
-    "name": "铁矿石",
-    "mult": 100,
-    "tick": 0.5,
-    "rate": 0.11,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_rate": 0.0001,
-    "av": 285088,
-    "dep": 50.53,
-    "margin1": 8619,
-    "contract": "I2701"
-  },
-  {
-    "code": "L0",
-    "prefix": "L",
-    "exch": "dce",
-    "name": "塑料",
-    "mult": 5,
-    "tick": 1,
-    "rate": 0.07,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 1,
-    "av": 789622,
-    "dep": 16.86,
-    "margin1": 3724,
-    "contract": "L2701"
-  },
-  {
     "code": "M0",
     "prefix": "M",
     "exch": "dce",
@@ -279,10 +13,10 @@
       9
     ],
     "fee_fix": 1.5,
-    "av": 1038727,
-    "dep": 60.12,
-    "margin1": 2636,
-    "contract": "M2701"
+    "av": 342474,
+    "dep": 27.67,
+    "margin1": 2473,
+    "contract": "M2705"
   },
   {
     "code": "P0",
@@ -298,48 +32,10 @@
       9
     ],
     "fee_fix": 2.5,
-    "av": 524505,
-    "dep": 51.13,
-    "margin1": 8313,
-    "contract": "P2701"
-  },
-  {
-    "code": "V0",
-    "prefix": "V",
-    "exch": "dce",
-    "name": "PVC",
-    "mult": 5,
-    "tick": 1,
-    "rate": 0.07,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_fix": 1,
-    "av": 1581371,
-    "dep": 22.6,
-    "margin1": 2116,
-    "contract": "V2701"
-  },
-  {
-    "code": "FU0",
-    "prefix": "FU",
-    "exch": "shfe",
-    "name": "燃料油",
-    "mult": 10,
-    "tick": 1,
-    "rate": 0.1,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_rate": 0.00005,
-    "av": 714690,
-    "dep": 12.32,
-    "margin1": 4925,
-    "contract": "FU2701"
+    "av": 256571,
+    "dep": 30.26,
+    "margin1": 8374,
+    "contract": "P2705"
   },
   {
     "code": "HC0",
@@ -355,10 +51,10 @@
       10
     ],
     "fee_rate": 0.0001,
-    "av": 435500,
-    "dep": 44.69,
-    "margin1": 2725,
-    "contract": "HC2701"
+    "av": 197797,
+    "dep": 12.87,
+    "margin1": 2712,
+    "contract": "HC2705"
   },
   {
     "code": "RB0",
@@ -374,47 +70,9 @@
       10
     ],
     "fee_rate": 0.0001,
-    "av": 662477,
-    "dep": 46.03,
-    "margin1": 2585,
-    "contract": "RB2701"
-  },
-  {
-    "code": "SP0",
-    "prefix": "SP",
-    "exch": "shfe",
-    "name": "纸浆",
-    "mult": 10,
-    "tick": 2,
-    "rate": 0.08,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_rate": 0.00005,
-    "av": 331344,
-    "dep": 15.26,
-    "margin1": 4433,
-    "contract": "SP2701"
-  },
-  {
-    "code": "AO0",
-    "prefix": "AO",
-    "exch": "shfe",
-    "name": "氧化铝",
-    "mult": 10,
-    "tick": 1,
-    "rate": 0.12,
-    "months": [
-      1,
-      5,
-      9
-    ],
-    "fee_rate": 0.0001,
-    "av": 173167,
-    "dep": 9.52,
-    "margin1": 3569,
-    "contract": "AO2701"
+    "av": 269764,
+    "dep": 19.09,
+    "margin1": 2587,
+    "contract": "RB2705"
   }
 ]
