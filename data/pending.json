@@ -1,5 +1,5 @@
 {
-  "seq": 18,
+  "seq": 19,
   "items": [
     {
       "id": "S20261106-005",
@@ -380,6 +380,30 @@
       "created": "2026-11-26 11:30",
       "reminded_at": "2026-11-26 11:45",
       "trade": "T0013"
+    },
+    {
+      "id": "S20261201-019",
+      "sym": "FU0",
+      "name": "燃料油",
+      "contract": "FU2705",
+      "dir": "short",
+      "date": "2026-12-01",
+      "slot": "evening",
+      "ref": 3626,
+      "stop": 3669,
+      "R": 43,
+      "t3": 3497,
+      "t5": 3411,
+      "void_px": 3295,
+      "mult": 10,
+      "lots": 1,
+      "margin1": 4170,
+      "afford": true,
+      "avail": 4606,
+      "equity": 4606,
+      "remind_date": "2026-12-01",
+      "status": "pending",
+      "created": "2026-12-01 15:00"
     }
   ]
 }
