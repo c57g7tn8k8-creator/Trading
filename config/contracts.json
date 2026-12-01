@@ -1,19 +1,19 @@
 {
   "note": "各品种当前挂牌主力合约。信号取自新浪主力连续合约(自动跟随真实主力)，此处仅用于提醒消息中的合约名称展示。换月规则：到达 rollover 日期(交割月前一月1日，约等于交割日前45天)自动切换 main→next 并推算新的 next。郑商所合约为3位代码(如 FG701=2027年01月)，大商所/上期所为4位(如 M2701)。",
   "M0": {
-    "main": "M2701",
-    "next": "M2705",
-    "rollover": "2026-12-01"
+    "main": "M2705",
+    "next": "M2709",
+    "rollover": "2027-04-01"
   },
   "P0": {
-    "main": "P2701",
-    "next": "P2705",
-    "rollover": "2026-12-01"
+    "main": "P2705",
+    "next": "P2709",
+    "rollover": "2027-04-01"
   },
   "I0": {
-    "main": "I2701",
-    "next": "I2705",
-    "rollover": "2026-12-01"
+    "main": "I2705",
+    "next": "I2709",
+    "rollover": "2027-04-01"
   },
   "Y0": {
     "main": "Y2701",
@@ -21,44 +21,44 @@
     "rollover": "2026-12-01"
   },
   "RB0": {
-    "main": "RB2701",
-    "next": "RB2705",
-    "rollover": "2026-12-01"
+    "main": "RB2705",
+    "next": "RB2710",
+    "rollover": "2027-04-01"
   },
   "SA0": {
-    "main": "SA701",
-    "next": "SA705",
-    "rollover": "2026-12-01"
+    "main": "SA705",
+    "next": "SA709",
+    "rollover": "2027-04-01"
   },
   "CF0": {
-    "main": "CF701",
-    "next": "CF705",
-    "rollover": "2026-12-01"
+    "main": "CF705",
+    "next": "CF709",
+    "rollover": "2027-04-01"
   },
   "HC0": {
-    "main": "HC2701",
-    "next": "HC2705",
-    "rollover": "2026-12-01"
+    "main": "HC2705",
+    "next": "HC2710",
+    "rollover": "2027-04-01"
   },
   "FG0": {
-    "main": "FG701",
-    "next": "FG705",
-    "rollover": "2026-12-01"
+    "main": "FG705",
+    "next": "FG709",
+    "rollover": "2027-04-01"
   },
   "TA0": {
-    "main": "TA701",
-    "next": "TA705",
-    "rollover": "2026-12-01"
+    "main": "TA705",
+    "next": "TA709",
+    "rollover": "2027-04-01"
   },
   "SR0": {
-    "main": "SR701",
-    "next": "SR705",
-    "rollover": "2026-12-01"
+    "main": "SR705",
+    "next": "SR709",
+    "rollover": "2027-04-01"
   },
   "OI0": {
-    "main": "OI701",
-    "next": "OI705",
-    "rollover": "2026-12-01"
+    "main": "OI705",
+    "next": "OI709",
+    "rollover": "2027-04-01"
   },
   "PP0": {
     "main": "PP2701",
@@ -66,24 +66,24 @@
     "rollover": "2026-12-01"
   },
   "V0": {
-    "main": "V2701",
-    "next": "V2705",
-    "rollover": "2026-12-01"
+    "main": "V2705",
+    "next": "V2709",
+    "rollover": "2027-04-01"
   },
   "C0": {
-    "main": "C2701",
-    "next": "C2705",
-    "rollover": "2026-12-01"
+    "main": "C2705",
+    "next": "C2709",
+    "rollover": "2027-04-01"
   },
   "MA0": {
-    "main": "MA701",
-    "next": "MA705",
-    "rollover": "2026-12-01"
+    "main": "MA705",
+    "next": "MA709",
+    "rollover": "2027-04-01"
   },
   "EG0": {
-    "main": "EG2701",
-    "next": "EG2705",
-    "rollover": "2026-12-01"
+    "main": "EG2705",
+    "next": "EG2709",
+    "rollover": "2027-04-01"
   },
   "BU0": {
     "main": "BU2612",
@@ -91,9 +91,9 @@
     "rollover": "2026-11-01"
   },
   "L0": {
-    "main": "L2701",
-    "next": "L2705",
-    "rollover": "2026-12-01"
+    "main": "L2705",
+    "next": "L2709",
+    "rollover": "2027-04-01"
   },
   "A0": {
     "main": "A2701",
@@ -121,33 +121,33 @@
     "rollover": "2026-12-01"
   },
   "AO0": {
-    "main": "AO2701",
-    "next": "AO2705",
-    "rollover": "2026-12-01"
+    "main": "AO2705",
+    "next": "AO2709",
+    "rollover": "2027-04-01"
   },
   "AP0": {
-    "main": "AP701",
-    "next": "AP705",
-    "rollover": "2026-12-01"
+    "main": "AP705",
+    "next": "AP709",
+    "rollover": "2027-04-01"
   },
   "SM0": {
-    "main": "SM701",
-    "next": "SM705",
-    "rollover": "2026-12-01"
+    "main": "SM705",
+    "next": "SM709",
+    "rollover": "2027-04-01"
   },
   "SH0": {
-    "main": "SH701",
-    "next": "SH705",
-    "rollover": "2026-12-01"
+    "main": "SH705",
+    "next": "SH709",
+    "rollover": "2027-04-01"
   },
   "FU0": {
-    "main": "FU2701",
-    "next": "FU2705",
-    "rollover": "2026-12-01"
+    "main": "FU2705",
+    "next": "FU2709",
+    "rollover": "2027-04-01"
   },
   "SP0": {
-    "main": "SP2701",
-    "next": "SP2705",
-    "rollover": "2026-12-01"
+    "main": "SP2705",
+    "next": "SP2709",
+    "rollover": "2027-04-01"
   }
 }
