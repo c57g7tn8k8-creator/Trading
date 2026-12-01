@@ -402,9 +402,11 @@
       "avail": 4606,
       "equity": 4606,
       "remind_date": "2026-12-01",
-      "status": "reminded",
+      "status": "invalidated",
       "created": "2026-12-01 15:00",
-      "reminded_at": "2026-12-01 20:00"
+      "reminded_at": "2026-12-01 20:00",
+      "invalidated_at": "2026-12-01 23:01",
+      "void_reason": "stop"
     }
   ]
 }
