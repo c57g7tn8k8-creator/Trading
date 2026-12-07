@@ -1,6 +1,6 @@
 {
   "capital": 5000,
-  "seq": 13,
+  "seq": 14,
   "trades": [
     {
       "id": "T0001",
@@ -389,6 +389,32 @@
       "exit_px": 3178,
       "reason": "止损",
       "R_realized": -1.04
+    },
+    {
+      "id": "T0014",
+      "signal": "S20261207-020",
+      "sym": "M0",
+      "name": "豆粕",
+      "contract": "M2705",
+      "dir": "long",
+      "entry_date": "2026-12-07",
+      "entry": 2900,
+      "lots": 2,
+      "lots0": 2,
+      "stop": 2884,
+      "stop0": 2884,
+      "stop_signal": 2884,
+      "R": 16,
+      "R_risk": 16,
+      "stop_hist": [],
+      "t3": 2948,
+      "t5": 2980,
+      "mult": 10,
+      "half_done": false,
+      "realized": 0,
+      "status": "open",
+      "fees": 3,
+      "fb": "成交 #S20261207-020 2900 2"
     }
   ],
   "nav": [
@@ -562,7 +588,7 @@
     },
     {
       "d": "2026-12-07",
-      "equity": 4605.8
+      "equity": 4602.8
     }
   ]
 }
