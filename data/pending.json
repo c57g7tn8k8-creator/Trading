@@ -1,5 +1,5 @@
 {
-  "seq": 19,
+  "seq": 20,
   "items": [
     {
       "id": "S20261113-008",
@@ -327,6 +327,30 @@
       "reminded_at": "2026-12-01 20:00",
       "invalidated_at": "2026-12-01 23:01",
       "void_reason": "stop"
+    },
+    {
+      "id": "S20261207-020",
+      "sym": "M0",
+      "name": "豆粕",
+      "contract": "M2705",
+      "dir": "long",
+      "date": "2026-12-07",
+      "slot": "noon",
+      "ref": 2896,
+      "stop": 2884,
+      "R": 12,
+      "t3": 2932,
+      "t5": 2956,
+      "void_px": 2950,
+      "mult": 10,
+      "lots": 1,
+      "margin1": 2462,
+      "afford": true,
+      "avail": 4606,
+      "equity": 4606,
+      "remind_date": "2026-12-07",
+      "status": "pending",
+      "created": "2026-12-07 11:30"
     }
   ]
 }
