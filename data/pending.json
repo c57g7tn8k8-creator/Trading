@@ -349,8 +349,9 @@
       "avail": 4606,
       "equity": 4606,
       "remind_date": "2026-12-07",
-      "status": "pending",
-      "created": "2026-12-07 11:30"
+      "status": "reminded",
+      "created": "2026-12-07 11:30",
+      "reminded_at": "2026-12-07 11:45"
     }
   ]
 }
