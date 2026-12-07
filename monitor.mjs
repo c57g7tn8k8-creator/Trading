@@ -35,7 +35,14 @@ const CANDIDATES = readJson(J('config/candidates.json'), POOL); // 全市场候�
 const BLACKOUT = readJson(J('config/blackout.json'), { dates: {} });
 const SETTINGS = readJson(J('config/settings.json'), { risk_pct: 0.03, margin_cap: 0.8, max_zone_signals: 3, min_history: 60 });
 let CONTRACTS = readJson(J('config/contracts.json'), {});
-const SPEC = Object.fromEntries(POOL.map(s => [s.code, s]));
+// 2026-12-07（方案B）：自选单允许登记「池外品种」——只记账、不推 K3 信号。
+// 持仓跟踪/估值/手续费按 code 查 SPEC，故 SPEC 必须覆盖 生产池 ∪ 候选全集；
+// 信号扫描、换月、筛池仍只遍历 POOL，池外品种不会进入推送链路。
+// 顺序 [CANDIDATES, POOL] 保证同 code 时 POOL 的完整条目（含 contract/av/dep）优先。
+const MANUAL_UNIVERSE = [...new Map(
+  [...CANDIDATES, ...POOL].filter(Boolean).map(s => [s.code, s])
+).values()];
+const SPEC = Object.fromEntries(MANUAL_UNIVERSE.map(s => [s.code, s]));
 
 const WEBHOOK = process.env.FEISHU_WEBHOOK || '';
 const FSECRET = process.env.FEISHU_SECRET || '';
@@ -1454,7 +1461,16 @@ async function modeScan(slot) {
   // 权益估算（含浮动，用最新收盘）
   const barCache = new Map();
   const min3Cache = new Map();   // 3分钟K线缓存（仅新信号触发时按需拉取，算ATR止损）
-  for (const spec of POOL) {
+  // 2026-12-07（方案B）：池外自选单入账后也要跟踪止损/3R/5R/变色与浮动估值，
+  // 故为「有 open 持仓但不在 POOL」的品种补取日线。仅补 barCache，
+  // 下方信号扫描仍只遍历 POOL → 池外品种不会产生 K3 信号。
+  const trackSpecs = [...POOL];
+  for (const t of ledger.trades) {
+    if (t.status !== 'open' || trackSpecs.some(s => s.code === t.sym)) continue;
+    const sp = SPEC[t.sym];
+    if (sp) { trackSpecs.push(sp); console.log(`  池外持仓 ${t.name}(${t.sym}) 补入跟踪（不推信号）`); }
+  }
+  for (const spec of trackSpecs) {
     try {
       const bars = await fetchDailySmart(spec);
       addColor(bars);                 // 持仓"反向变色离场"检查依赖颜色字段
@@ -1977,11 +1993,13 @@ async function modeFeedback() {
       }
     }
   } else if (mZX) {
-    // 自选单（2026-10-30）：合约归一（郑商所3/4位年份互认）→ 匹配池内品种；方向、入场、止损由用户给定
+    // 自选单（2026-10-30）：合约归一（郑商所3/4位年份互认）→ 匹配品种；方向、入场、止损由用户给定
+    // 2026-12-07（方案B）：白名单由 POOL 扩为 MANUAL_UNIVERSE（生产池 ∪ 候选全集）。
+    // 池外品种只登记账本并由 scan 跟踪止损/3R/5R，不进入 POOL 信号扫描，故不会推 K3 信号。
     const tok = mZX[1].toUpperCase();
     const norm = tok.replace(/^([A-Z]+)(\d{3})$/, (s0, a, d) => a + '2' + d);   // HC701 → HC2701
     const flat = tok.replace(/^([A-Z]+)2(\d{3})$/, (s0, a, d) => a + d);         // HC2701 → HC701
-    const hit = POOL.find(s => {
+    const hit = MANUAL_UNIVERSE.find(s => {
       const c = CONTRACTS[s.code] || {};
       const list = [s.contract, c.main, c.next].filter(Boolean).map(x => String(x).toUpperCase());
       return list.some(x => [tok, norm, flat].includes(x)) || s.name === mZX[1];
@@ -1989,10 +2007,15 @@ async function modeFeedback() {
     const dir = mZX[2] === '多' ? 'long' : 'short';
     const entry = +mZX[3], stop = +mZX[4], lots = mZX[5] ? +mZX[5] : 1;
     if (!hit) {
+      // 示例按当前 POOL 动态生成，避免 10-30 写死的 01 合约示例在换月后继续误导
+      const p0 = POOL[0] || { code: 'M0', name: '豆粕', contract: 'M2705' };
+      const p1 = POOL[1] || p0;
+      const c0 = (CONTRACTS[p0.code] && CONTRACTS[p0.code].main) || p0.contract;
+      const c1 = (CONTRACTS[p1.code] && CONTRACTS[p1.code].main) || p1.contract;
       await feishuSend(cardFbAck('【擒龙手】自选单未受理', [
         `未识别品种/合约「${mZX[1]}」。`,
-        '可用：池内品种的主力/次月合约（如 HC2701、rb2701、FG701/FG2701），或直接写品种名（如 热卷、纯碱）。',
-        '格式：**自选 合约 多|空 入场价 止损价 [手数]**（例：自选 HC2701 多 3210 3195 1）'
+        `可用：当前池内合约（如 ${c0}、${c1}）、候选池内品种的主力/次月合约，或直接写品种名（如 ${p0.name}、${p1.name}）。`,
+        `格式：**自选 合约 多|空 入场价 止损价 [手数]**（例：自选 ${c0} 多 2900 2884 1）`
       ], 'red'));
     } else if ((dir === 'long' && stop >= entry) || (dir === 'short' && stop <= entry)) {
       await feishuSend(cardFbAck('【擒龙手】自选单未受理', [
@@ -2017,11 +2040,13 @@ async function modeFeedback() {
       ledger.trades.push(t);
       processed = true;
       console.log(`  ★ 自选登记 ${t.id}：${t.name} ${t.contract} ${dir === 'long' ? '多' : '空'} ${lots}手 @${entry} 止损${stop}`);
+      const inPool = POOL.some(s => s.code === hit.code);
       await feishuSend(cardFbAck('【擒龙手】自选单已入账 ' + t.id, [
         `**${t.name} ${t.contract}** ${dir === 'long' ? '多' : '空'} **${lots} 手 @ ${entry}**（非信号自选单）`,
         `止损 ${stop}｜1R=${Math.round(R * 100) / 100}点｜3R=${Math.round(t.t3 * 100) / 100}｜5R=${Math.round(t.t5 * 100) / 100}`,
-        `云端将按你给的止损跟踪止损/3R/5R/变色并提醒；提前离场回复：**平仓 #${t.id} 实际价**`
-      ], 'green'));
+        `云端将按你给的止损跟踪止损/3R/5R/变色并提醒；提前离场回复：**平仓 #${t.id} 实际价**`,
+        inPool ? '' : '⚠ 该品种不在当前生产池：仅记账并跟踪止损/3R/5R，不会推送 K3 信号。'
+      ].filter(Boolean), 'green'));
     }
   } else if (mCJ) {
     const p = mCJ[1]
