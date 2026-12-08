@@ -442,11 +442,16 @@
       "mult": 5,
       "half_done": false,
       "realized": 0,
-      "status": "open",
+      "status": "closed",
       "margin1": 2204,
-      "fees": 1,
+      "fees": 2,
       "manual": true,
-      "fb": "自选 V2705 多 5185 5170"
+      "fb": "自选 V2705 多 5185 5170",
+      "pnl": -77,
+      "exit_date": "2026-12-08",
+      "exit_px": 5170,
+      "reason": "止损",
+      "R_realized": -1.03
     }
   ],
   "nav": [
@@ -621,6 +626,10 @@
     {
       "d": "2026-12-07",
       "equity": 4303.8
+    },
+    {
+      "d": "2026-12-08",
+      "equity": 4202.8
     }
   ]
 }
