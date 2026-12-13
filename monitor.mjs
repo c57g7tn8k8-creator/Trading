@@ -696,7 +696,12 @@ async function isBlackout(ds) {
   return null;
 }
 
-/* ---------------- 合约换月（交割月前一月1日切换） ---------------- */
+/* ---------------- 合约换月（2026-12-13 定案：交割月当月1日切换） ----------------
+ * 旧口径为「交割月前一月1日」（≈交割日前45天），实测换月过早：12-01 切 05 时
+ * 05 合约成交量仅占 01 的 12.8%，主力资金仍集中在 01，导致月度筛池把 22 品种误删到 4。
+ * 新口径：main 合约一直用到其交割月当月1日再切 next，与市场移仓节奏同步。
+ * 与 pickContract 的 min_days=15 严格对齐（交割月1日距名义交割15日=14天 < 15 → 顺延下一档）。
+ */
 function parseContract(spec, code) {
   const digits = code.slice(spec.prefix.length);
   if (spec.exch === 'czce') return { y: 2020 + +digits[0], m: +digits.slice(1) };
@@ -714,13 +719,15 @@ function nextInCycle(spec, y, m) {
   const i = ms.indexOf(m);
   return i >= 0 && i < ms.length - 1 ? { y, m: ms[i + 1] } : { y: y + 1, m: ms[0] };
 }
-const rolloverDate = (y, m) => m === 1 ? `${y - 1}-12-01` : `${y}-${pad2(m - 1)}-01`;
+/** 换月日 = 该主力合约交割月的当月1日（2026-12-13 由「交割月前一月1日」调整） */
+const rolloverDate = (y, m) => `${y}-${pad2(m)}-01`;
 
 /** 名义交割日 = 交割月15日（各所最后交易日近似，用于筛池口径） */
 const deliveryDate = (y, m) => `${y}-${pad2(m)}-15`;
 /**
  * 挑选代表合约：months 周期中"距名义交割日 ≥ minDays 天"的最近一档；
- * 若最近一档不足 minDays 天（含主力交割<59天的情形），自动顺延下一档。
+ * 若最近一档不足 minDays 天（含主力进入交割月的情形），自动顺延下一档。
+ * 2026-12-13：minDays 由 60 改为 15，使代表合约恰在交割月当月1日切换，与 rolloverDate 对齐。
  * 返回 { y, m, code, days }
  */
 function pickContract(spec, today, minDays) {
@@ -738,19 +745,21 @@ function pickContract(spec, today, minDays) {
   return { y, m, code: fmtContract(spec, y, m), days: dayDiff(today, deliveryDate(y, m)) };
 }
 /** 新品种入池时的合约条目初始化（与 pickContract 同一口径） */
-function initContract(spec, today, minDays = 60) {
+function initContract(spec, today, minDays = 15) {
   const c = pickContract(spec, today, minDays);
   const nxt = nextInCycle(spec, c.y, c.m);
   return { main: c.code, next: fmtContract(spec, nxt.y, nxt.m), rollover: rolloverDate(c.y, c.m) };
 }
 
+/** 返回本次换月明细 [{code,name,old,neu}]，供 modeContracts 推送持仓切换提醒 */
 function advanceContracts(today) {
-  let changed = false;
+  const changes = [];
   for (const spec of POOL) {
     let c = CONTRACTS[spec.code];
     if (!c) continue;
     let guard = 0;
     while (today >= c.rollover && guard++ < 12) {
+      const old = c.main;
       const cur = parseContract(spec, c.next);
       const nxt = nextInCycle(spec, cur.y, cur.m);
       c = CONTRACTS[spec.code] = {
@@ -758,12 +767,12 @@ function advanceContracts(today) {
         next: fmtContract(spec, nxt.y, nxt.m),
         rollover: rolloverDate(cur.y, cur.m)
       };
-      changed = true;
+      changes.push({ code: spec.code, name: spec.name, old, neu: c.main });
       console.log(`  换月 ${spec.name}: main=${c.main} next=${c.next} rollover=${c.rollover}`);
     }
   }
-  if (changed) writeJson(J('config/contracts.json'), CONTRACTS);
-  return changed;
+  if (changes.length) writeJson(J('config/contracts.json'), CONTRACTS);
+  return changes;
 }
 const contractOf = code => (CONTRACTS[code] && CONTRACTS[code].main) || code;
 
@@ -2225,6 +2234,26 @@ async function modeFeedback() {
   }
 }
 
+/** 换月持仓切换提醒（2026-12-13）：换月时仍持有旧主力合约 → 提醒直接切到新主力合约进场 */
+function cardRolloverHold(rows, today, pendRows) {
+  const lines = [
+    `**${today} 已完成主力合约换月**，检测到以下持仓仍在旧主力合约：`, '',
+    ...rows.map(r => `• **${r.name} ${r.id}**（${r.dir} ${r.lots}手 @${r.entry}）：${r.old} → **${r.neu}**`), '',
+    '**操作**：平掉旧合约仓位，**直接在新的主力合约上按原方向重新进场**，不要继续在旧合约上加仓或按旧合约信号卡入场。',
+    '反馈格式：先回复 **平仓 #单号 实际价**，再回复 **自选 新合约 多|空 入场价 止损价 [手数]**（例：自选 M2709 多 2950 2938 1）。',
+    '**注意**：旧持仓的止损/3R/5R 跟踪仍按旧合约价格判定，旧合约进入交割月后流动性衰减、价格易失真；切换后云端才按新合约跟踪。'
+  ];
+  if (pendRows && pendRows.length) {
+    lines.push('', `⚠ 另有 ${pendRows.length} 个待入场信号挂在旧合约（${pendRows.join('、')}），换月后请勿按旧合约信号卡入场。`);
+  }
+  return {
+    config: { wide_screen_mode: true },
+    header: { template: 'orange', title: { tag: 'plain_text', content: `【擒龙手】换月持仓切换提醒 ${today}` } },
+    elements: [ftext(lines.join('\n')),
+      { tag: 'note', elements: [{ tag: 'lark_md', content: '换月口径：交割月当月1日切换 main→next｜旧主力持仓不自动迁移，需您手动平旧开新' }] }]
+  };
+}
+
 /* ---------------- 模式：contracts ---------------- */
 async function modeContracts() {
   const today = todayStr();
@@ -2237,11 +2266,34 @@ async function modeContracts() {
     console.log(`本月（${_mm}）维护已执行过，冗余触发跳过；如需强制重跑设 FORCE_MAINT=1`);
     return;
   }
-  const changed = advanceContracts(today);
-  console.log(changed ? '已更新合约' : '无需换月');
+  const changes = advanceContracts(today);
+  console.log(changes.length ? `已更新合约（${changes.length} 次换月）` : '无需换月');
   for (const spec of POOL) {
     const c = CONTRACTS[spec.code];
     if (c) console.log(`  ${spec.name.padEnd(4, '　')} main=${c.main} next=${c.next} rollover=${c.rollover}`);
+  }
+  // 2026-12-13：换月时若仍有旧主力合约持仓/待入场信号，推送切换提醒
+  if (changes.length) {
+    const ledger = readJson(J('data/ledger.json'), { trades: [] });
+    const pending = readJson(J('data/pending.json'), { items: [] });
+    const rows = [];
+    for (const t of ledger.trades) {
+      if (t.status !== 'open') continue;
+      const ch = changes.find(c => c.code === t.sym);
+      if (!ch || t.contract === ch.neu) continue;   // 已在新主力合约则无需提醒
+      rows.push({ id: t.id, name: t.name || ch.name, dir: t.dir === 'long' ? '多' : '空',
+        lots: t.lots, entry: t.entry, old: t.contract || ch.old, neu: ch.neu });
+    }
+    const pendRows = [];
+    for (const p of pending.items) {
+      if (!['pending', 'reminded'].includes(p.status)) continue;
+      const ch = changes.find(c => c.code === p.sym);
+      if (ch && p.contract && p.contract !== ch.neu) pendRows.push(`${p.name || ch.name} ${p.contract}`);
+    }
+    if (rows.length || pendRows.length) {
+      console.log(`  换月提醒：旧合约持仓 ${rows.length} 笔，旧合约待入场信号 ${pendRows.length} 个`);
+      await feishuSend(cardRolloverHold(rows, today, pendRows));
+    }
   }
   const _cs2 = readJson(J('data/state.json'), { seen: {}, last_scan: null });
   _cs2.last_maintenance = _mm;   // 月度维护幂等标记（供冗余 cron 去重）
@@ -2287,7 +2339,7 @@ async function modePool() {
     return;
   }
   const c = Object.assign(
-    { depo_min_yi: 7, vol_min: 150000, margin_max: 10000, min_days: 60 },
+    { depo_min_yi: 7, vol_min: 150000, margin_max: 10000, min_days: 15 },
     SETTINGS.pool_screen || {}
   );
   const ledger = readJson(J('data/ledger.json'), { capital: 5000, seq: 0, trades: [], nav: [] });
