@@ -1,5 +1,5 @@
 {
-  "seq": 20,
+  "seq": 21,
   "items": [
     {
       "id": "S20261118-013",
@@ -214,6 +214,30 @@
       "created": "2026-12-07 11:30",
       "reminded_at": "2026-12-07 11:45",
       "trade": "T0014"
+    },
+    {
+      "id": "S20261217-021",
+      "sym": "V0",
+      "name": "PVC",
+      "contract": "V2705",
+      "dir": "short",
+      "date": "2026-12-17",
+      "slot": "evening",
+      "ref": 5200,
+      "stop": 5283,
+      "R": 83,
+      "t3": 4951,
+      "t5": 4785,
+      "void_px": 5055,
+      "mult": 5,
+      "lots": 1,
+      "margin1": 2210,
+      "afford": true,
+      "avail": 4203,
+      "equity": 4203,
+      "remind_date": "2026-12-17",
+      "status": "pending",
+      "created": "2026-12-17 15:01"
     }
   ]
 }
