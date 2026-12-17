@@ -236,9 +236,10 @@
       "avail": 4203,
       "equity": 4203,
       "remind_date": "2026-12-17",
-      "status": "reminded",
+      "status": "filled",
       "created": "2026-12-17 15:01",
-      "reminded_at": "2026-12-17 20:00"
+      "reminded_at": "2026-12-17 20:00",
+      "trade": "T0016"
     }
   ]
 }

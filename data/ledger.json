@@ -1,6 +1,6 @@
 {
   "capital": 5000,
-  "seq": 15,
+  "seq": 16,
   "trades": [
     {
       "id": "T0001",
@@ -452,6 +452,32 @@
       "exit_px": 5170,
       "reason": "止损",
       "R_realized": -1.03
+    },
+    {
+      "id": "T0016",
+      "signal": "S20261217-021",
+      "sym": "V0",
+      "name": "PVC",
+      "contract": "V2705",
+      "dir": "short",
+      "entry_date": "2026-12-17",
+      "entry": 5197,
+      "lots": 2,
+      "lots0": 2,
+      "stop": 5283,
+      "stop0": 5283,
+      "stop_signal": 5283,
+      "R": 86,
+      "R_risk": 86,
+      "stop_hist": [],
+      "t3": 4939,
+      "t5": 4767,
+      "mult": 5,
+      "half_done": false,
+      "realized": 0,
+      "status": "open",
+      "fees": 2,
+      "fb": "成交 #S20261217-021 5197 2"
     }
   ],
   "nav": [
@@ -657,7 +683,7 @@
     },
     {
       "d": "2026-12-17",
-      "equity": 4202.8
+      "equity": 4300.8
     }
   ]
 }
