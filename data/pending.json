@@ -1,5 +1,5 @@
 {
-  "seq": 21,
+  "seq": 22,
   "items": [
     {
       "id": "S20261126-017",
@@ -132,6 +132,30 @@
       "created": "2026-12-17 15:01",
       "reminded_at": "2026-12-17 20:00",
       "trade": "T0016"
+    },
+    {
+      "id": "S20261225-022",
+      "sym": "AO0",
+      "name": "氧化铝",
+      "contract": "AO2705",
+      "dir": "long",
+      "date": "2026-12-25",
+      "slot": "noon",
+      "ref": 2653,
+      "stop": 2642,
+      "R": 11,
+      "t3": 2686,
+      "t5": 2708,
+      "void_px": 2730,
+      "mult": 10,
+      "lots": 1,
+      "margin1": 3582,
+      "afford": true,
+      "avail": 4661,
+      "equity": 4661,
+      "remind_date": "2026-12-25",
+      "status": "pending",
+      "created": "2026-12-25 11:31"
     }
   ]
 }
