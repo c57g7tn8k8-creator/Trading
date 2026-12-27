@@ -34,6 +34,32 @@ const POOL = readJson(J('config/pool.json'), []);
 const CANDIDATES = readJson(J('config/candidates.json'), POOL); // 全市场候选品种全集（月度筛池用）
 const BLACKOUT = readJson(J('config/blackout.json'), { dates: {} });
 const SETTINGS = readJson(J('config/settings.json'), { risk_pct: 0.03, margin_cap: 0.8, max_zone_signals: 3, min_history: 60 });
+/* ---------------- 策略版本：三合一组合（2026-12-27 定案） ----------------
+ * 生效方式：按信号日期门控 + 版本标记双保险。
+ *  - v2On(date) 只对 effective_from 当日及之后「生成」的信号启用新条件；历史重放完全不变。
+ *  - 新信号打 strat='combo'，成交登记继承到 trade；checkPositions 按 t.strat 决定 3R 推损系数。
+ *  - 此前 pending 信号 / open 持仓无 strat 标记 → 一律沿用旧规则（现有持仓和信号均不动）。
+ * 回测引擎 _bt_opt_scan.mjs 的 struct_combo = { noLowerHigh:true, stopBuf:8, pushR:3 } + gate 'penatr:1'。
+ */
+const STRAT = SETTINGS.strategy_combo || { enabled: false };
+const V2_TAG = 'combo';
+const v2On = d => !!(STRAT.enabled && typeof d === 'string' && d >= (STRAT.effective_from || '9999-12-31'));
+const v2Buf = v2 => v2 ? (STRAT.stop_tick_buf ?? 8) : 3;
+const v2PushR = t => t && t.strat === V2_TAG ? (STRAT.push_r ?? 3) : 2;
+/** 日线 ATR14（TR 简单均值，与回测引擎 gate 特征逐字一致；只用 i 及之前的 bar，无未来函数） */
+function atr14Daily(bars, i) {
+  const trs = [];
+  for (let j = Math.max(1, i - 13); j <= i; j++) {
+    const x = bars[j], p = bars[j - 1];
+    if (!x || !p) continue;
+    trs.push(Math.max(x.h - x.l, Math.abs(x.h - p.c), Math.abs(x.l - p.c)));
+  }
+  return trs.length ? trs.reduce((a, v) => a + v, 0) / trs.length : 0;
+}
+/** 逆色激活附加放行：pen = |trigPx - seg|（破触发线幅度）≥ k × ATR14 */
+function oppGatePass(pen, atr14) {
+  return atr14 > 0 && pen >= (STRAT.opp_gate_pen_atr ?? 1) * atr14;
+}
 let CONTRACTS = readJson(J('config/contracts.json'), {});
 // 2026-12-07（方案B）：自选单允许登记「池外品种」——只记账、不推 K3 信号。
 // 持仓跟踪/估值/手续费按 code 查 SPEC，故 SPEC 必须覆盖 生产池 ∪ 候选全集；
@@ -361,7 +387,17 @@ function replayDaily(daily, spec) {
   let base = null, baseJust = false;
   let pull = { n: 0, run: null, k2: null };
   let zoneUsed = false, trig = null, zone = null;
+  // 结构过滤用：上一个同向趋势段结束时的段基准（与回测引擎 setTrend 一致，全程记录、仅 v2 生效后判定）
+  let lastLongBase = null, lastShortBase = null;
   const signals = [];
+  /** 趋势段确立/翻转的统一动作（与回测引擎逐字一致；额外记录上一段 base 供结构过滤） */
+  const setTrend = (nt, B, i) => {
+    if (base) { if (trend === 'long') lastLongBase = base.px; else if (trend === 'short') lastShortBase = base.px; }
+    trend = nt; flip = null;
+    base = { px: nt === 'long' ? B.h : B.l, idx: i }; baseJust = true;
+    pull = { n: 0, run: null, k2: null };
+    zoneUsed = false; trig = null; zone = null;
+  };
 
   for (let i = 1; i < daily.length; i++) {
     const B = daily[i];
@@ -371,33 +407,21 @@ function replayDaily(daily, spec) {
     if (trend === 'none') {
       if (B.color === 'R') {
         if (!anchorR) anchorR = B;
-        else if (B.c > anchorR.h) {
-          trend = 'long'; flip = null; base = { px: B.h, idx: i }; baseJust = true;
-          pull = { n: 0, run: null, k2: null }; zoneUsed = false;
-        }
+        else if (B.c > anchorR.h) setTrend('long', B, i);
       }
       if (trend === 'none' && B.color === 'G') {
         if (!anchorG) anchorG = B;
-        else if (B.c < anchorG.l) {
-          trend = 'short'; flip = null; base = { px: B.l, idx: i }; baseJust = true;
-          pull = { n: 0, run: null, k2: null }; zoneUsed = false;
-        }
+        else if (B.c < anchorG.l) setTrend('short', B, i);
       }
     } else if (trend === 'long') {
       if (B.color === 'G') {
         if (!flip) flip = B;
-        else if (B.c < flip.l) {
-          trend = 'short'; flip = null; base = { px: B.l, idx: i }; baseJust = true;
-          pull = { n: 0, run: null, k2: null }; zoneUsed = false; trig = null; zone = null;
-        }
+        else if (B.c < flip.l) setTrend('short', B, i);
       } else if (B.color === 'R') flip = null;
     } else {
       if (B.color === 'R') {
         if (!flip) flip = B;
-        else if (B.c > flip.h) {
-          trend = 'long'; flip = null; base = { px: B.h, idx: i }; baseJust = true;
-          pull = { n: 0, run: null, k2: null }; zoneUsed = false; trig = null; zone = null;
-        }
+        else if (B.c > flip.h) setTrend('long', B, i);
       } else if (B.color === 'G') flip = null;
     }
 
@@ -455,19 +479,27 @@ function replayDaily(daily, spec) {
           // 操作区激活 = K3信号：提醒用户"下一时段起盯3分钟K线新鲜转色入场"
           // （先通过作废判定再发信号，保证信号发出时操作区仍有效）
           zone.justBorn = false;
+          const v2 = v2On(B.d);
           const ref = B.c;
-          const stop = zone.dir === 'long' ? zone.seg - 3 * tick : zone.seg + 3 * tick;
+          const buf = v2Buf(v2) * tick;
+          const stop = zone.dir === 'long' ? zone.seg - buf : zone.seg + buf;
           const R = zone.dir === 'long' ? ref - stop : stop - ref;
-          // 逆色激活过滤（2026-10-21，settings.filter_opp_color）：激活当根bar收反向色
-          // （多头信号收绿/空头信号收红）不生成信号——破位当天日线已转反向，多为下跌/上涨启动而非回调结束。
-          // 一年回测：逆色激活31信号/23笔 胜率17.4%/PF0.97/净-196元（菜粕RM701 2026-10-20即此类）；
-          // 过滤后整体胜率37.7%→42.4%，PF1.64→1.86，净盈亏+15766→+15962元。
+          // 逆色激活：旧口径一刀切禁止（2026-10-21，settings.filter_opp_color）；
+          // v2 口径改为附加放行——破触发线幅度 pen ≥ opp_gate_pen_atr × 日线ATR14 才发信号。
+          // 8年全品种回测：pen/ATR≥1 放行 96 笔 PF 1.70 / +38,872（顺色信号不受影响）。
           const oppColor = (zone.dir === 'long' && B.color === 'G') || (zone.dir === 'short' && B.color === 'R');
-          const blocked = SETTINGS.filter_opp_color && oppColor;
-          // 记录本区是否真的产出了信号：逆色过滤（或 R<=0）时 zone 仍存活、zoneUsed 仍被消耗，
+          const pen = zone.dir === 'long' ? (zone.trigPx - zone.seg) : (zone.seg - zone.trigPx);
+          const atr14 = v2 ? atr14Daily(daily, i) : 0;
+          const blocked = !!SETTINGS.filter_opp_color && oppColor && !(v2 && oppGatePass(pen, atr14));
+          // 结构过滤（v2）：当前段基准不高于上一个多头段基准 / 不低于上一个空头段基准 → 逐级下移(上移)
+          // 的震荡结构里禁止激活。回测：信号 3025→1115、PF 1.01→1.10、回撤 75105→34774。
+          const badStruct = v2 && !!STRAT.no_lower_high && (
+            (zone.dir === 'long' && lastLongBase != null && base && base.px <= lastLongBase) ||
+            (zone.dir === 'short' && lastShortBase != null && base && base.px >= lastShortBase));
+          // 记录本区是否真的产出了信号：被过滤时 zone 仍存活、zoneUsed 仍被消耗，
           // 但 signals 里没有这一笔 → 日报不能把它当"已激活·待入场"列出（2026-11-04 修）。
-          zone.hasSignal = R > 0 && !blocked;
-          zone.blockedReason = zone.hasSignal ? null : (blocked ? 'opp' : 'r');
+          zone.hasSignal = R > 0 && !blocked && !badStruct;
+          zone.blockedReason = zone.hasSignal ? null : (badStruct ? 'struct' : blocked ? 'opp' : 'r');
           if (zone.hasSignal) {
             signals.push({
               date: B.d, dir: zone.dir, kind: 'activate',
@@ -476,7 +508,8 @@ function replayDaily(daily, spec) {
               t3: zone.dir === 'long' ? ref + 3 * R : ref - 3 * R,
               t5: zone.dir === 'long' ? ref + 5 * R : ref - 5 * R,
               seg: zone.seg,
-              voidPx: base ? base.px : null   // 作废基准：多头创新高/空头创新低即失效
+              voidPx: base ? base.px : null,  // 作废基准：多头创新高/空头创新低即失效
+              strat: v2 ? V2_TAG : null      // 策略版本标记：仅新信号走三合一规则
             });
           }
         }
@@ -489,6 +522,7 @@ function replayDaily(daily, spec) {
     term: {
       trend, base, trig, zoneUsed,
       pullN: pull.n, pullRun: pull.run,
+      lastLongBase, lastShortBase,   // 供盘中激活分支做结构过滤（与日线口径一致）
       zone: zone ? {
         dir: zone.dir, seg: zone.seg, born: zone.born, trigPx: zone.trigPx,
         hasSignal: zone.hasSignal !== false, blockedReason: zone.blockedReason || null
@@ -591,7 +625,7 @@ async function forecastWindow(today, horizon = 3) {
   // 先按最快出信号日，再按距门槛的绝对幅度（方向无关）
   const absPct = r => r.pct == null ? 9e9 : Math.abs(r.pct);
   rows.sort((a, b) => (a.eta - b.eta) || (absPct(a) - absPct(b)));
-  console.log(`  展望：补齐当日bar ${patched} 个，数据失败 ${failCnt} 个，额度已用 ${usedCnt} 个（其中逆色过滤 ${oppCnt} 个），已激活 ${active.length} 个（资金不足 ${active.filter(a => a.afford === false).length} 个，可用 ${Math.round(_avail)} 元）`);
+  console.log(`  展望：补齐当日bar ${patched} 个，数据失败 ${failCnt} 个，额度已用 ${usedCnt} 个（其中被过滤未发信号 ${oppCnt} 个），已激活 ${active.length} 个（资金不足 ${active.filter(a => a.afford === false).length} 个，可用 ${Math.round(_avail)} 元）`);
   return { rows, active, usedCnt, failCnt, patched, oppCnt, dates };
 }
 function fmtForecast(fc, today) {
@@ -616,7 +650,7 @@ function fmtForecast(fc, today) {
   } else {
     L.push('', '全池无品种在窗口内具备"破位即激活"条件（额度已用或触发线尚未形成）');
   }
-  L.push('', `段内额度已用 ${fc.usedCnt} 个：翻段前无资格。破位当日收反向色不发信号（逆色过滤）；创新低/高会重置段并清零回调计数。`);
+  L.push('', `段内额度已用 ${fc.usedCnt} 个：翻段前无资格。破位当日收反向色原则上不发信号（三合一组合下破位≥1×ATR14 可放行），结构过滤禁止逐级下移/上移段激活；创新低/高会重置段并清零回调计数。`);
   return L.join('\n');
 }
 
@@ -848,7 +882,7 @@ function cardSignal(p, expiry, prio) {
   const colorTxt = p.dir === 'long' ? '转红(R)' : '转绿(G)';
   const els = [
     ftext(`**品种合约**：${p.name} ${p.contract}\n**开仓方向**：${dirTxt}\n**建议手数**：${p.lots} 手`),
-    ftext(`**参考价**：${p.ref}（${p.date} 触发时价）\n**止损点位**：${p.stop}（操作区极值±0.5×ATR14，1R=${p.R}点≈${Math.round(p.R * p.mult)}元/手）\n**3R点位**：${p.t3}\n**5R点位**：${p.t5}`),
+    ftext(`**参考价**：${p.ref}（${p.date} 触发时价）\n**止损点位**：${p.stop}（操作区极值±${p.strat === V2_TAG ? `max(0.5×ATR14, ${v2Buf(true)}跳)` : '0.5×ATR14'}，1R=${p.R}点≈${Math.round(p.R * p.mult)}元/手）\n**3R点位**：${p.t3}\n**5R点位**：${p.t5}`),
     ftext(`**操作**：从下一交易时段起盯3分钟K线——出现新鲜${colorTxt}即可入场；一直未转色、或收到"设置作废"通知，则放弃\n信号编号 **#${p.id}**｜反馈有效期至 **${expiry || '?'} 15:00**\n入场后到 GitHub 置顶 Issue 回复：\n**成交 #${p.id}** [实际价] [手数]　或　**未入场 #${p.id}**`)
   ];
   if (prio) {
@@ -859,11 +893,15 @@ function cardSignal(p, expiry, prio) {
     // 2026-11-06：资金不足不再拦截，改为卡片内显著标注，是否入场由用户自行判断
     els.splice(1, 0, ftext(`**⚠ 资金不足提示**：单手保证金约 ${p.margin1} 元 > 当前可用 ${p.avail} 元（权益 ${p.equity} − 持仓占用）\n本信号**照常推送**，是否入场请您自行判断；不做的话回复 **未入场 #${p.id}** 即可`));
   }
+  if (p.strat === V2_TAG) {
+    // 2026-12-27：三合一组合从下一个信号起生效，卡片显式标注版本，便于与旧规则信号区分
+    els.splice(1, 0, ftext(`**策略版本｜三合一组合（新）**：结构过滤｜止损缓冲 ≥ 8 跳｜3R 后单手锁 +${STRAT.push_r ?? 3}R｜逆色激活需破位 ≥ 1×ATR14`));
+  }
   return {
     config: { wide_screen_mode: true },
     header: { template: 'indigo', title: { tag: 'plain_text', content: `【擒龙手】K3操作区激活 ${p.name} ${p.contract}` } },
     elements: [...els,
-      { tag: 'note', elements: [{ tag: 'lark_md', content: `纪律：ATR止损｜3R平半推保本余仓追5R/反向变色｜单手版3R锁+2R｜多个信号并存时回复务必带 #编号` }] }
+      { tag: 'note', elements: [{ tag: 'lark_md', content: `纪律：ATR止损｜3R平半推保本余仓追5R/反向变色｜单手版3R锁+${v2PushR(p)}R｜多个信号并存时回复务必带 #编号` }] }
     ]
   };
 }
@@ -879,7 +917,7 @@ function cardFollowup(p, px, expiry) {
       ftext(`**品种合约**：${p.name} ${p.contract}\\n**开仓方向**：${dirTxt}\\n**建议手数**：${p.lots} 手`),
       ftext(`**原参考价**：${p.ref}｜**止损**：${p.stop}（1R=${p.R}点≈${Math.round((p.R || 0) * p.mult)}元/手）\\n**3R**：${p.t3}｜**5R**：${p.t5}\\n**当前价**：${px ?? '—'}｜**作废基准**：${p.void_px ?? '—'}`),
       ftext(`**操作**：信号仍有效时，盯3分钟K线出现新鲜${colorTxt}即可入场\\n**反馈有效期至**：${expiry || '?'} 15:00（价格${p.dir === 'long' ? '创新高' : '创新低'}破 ${p.void_px ?? '—'} 将自动作废）\\n请在 GitHub 置顶 Issue 回复：\\n**成交 #${p.id}** [实际价] [手数]　或　**未入场 #${p.id}**`),
-      { tag: 'note', elements: [{ tag: 'lark_md', content: `纪律：ATR止损｜3R平半推保本余仓追5R/反向变色｜单手版3R锁+2R｜回复务必带 #编号` }] }
+      { tag: 'note', elements: [{ tag: 'lark_md', content: `纪律：ATR止损｜3R平半推保本余仓追5R/反向变色｜单手版3R锁+${v2PushR(p)}R${p.strat === V2_TAG ? '（三合一组合）' : ''}｜回复务必带 #编号` }] }
     ]
   };
 }
@@ -1125,13 +1163,14 @@ async function checkPositions(ledger, barCache, today) {
         await feishuSend(cardTouch(t, '止损', t.stop, `本单亏损 ${t.pnl} 元`));
         notes.push(`${t.name} 止损 ${t.pnl}`);
       } else if (hitT3) {
-        if (t.lots0 === 1) {  // 单手追踪版：3R后止损上移至+2R，余仓追5R/变色
+        if (t.lots0 === 1) {  // 单手追踪版：3R后止损上移至锁盈位（旧 +2R；v2 三合一 +3R），余仓追5R/变色
+          const pushR = v2PushR(t);
           const _from = t.stop;
-          t.half_done = true; t.stop = t.entry + 2 * sgn * t.R;
+          t.half_done = true; t.stop = t.entry + pushR * sgn * t.R;
           t.stop_hist = Array.isArray(t.stop_hist) ? t.stop_hist : [];
-          t.stop_hist.push({ at: nowStr(), from: _from, to: t.stop, src: 'rule', kind: 'tighten', reason: '3R 单手锁盈 +2R' });
+          t.stop_hist.push({ at: nowStr(), from: _from, to: t.stop, src: 'rule', kind: 'tighten', reason: `3R 单手锁盈 +${pushR}R` });
           // 注意：R_risk 是「入场时的初始风险」，移动止损不改它，否则事后 R 倍数会虚增
-          await feishuSend(cardTouch(t, '3R', t.t3, '单手追踪：止损已上移至锁盈 +2R（' + t.stop + '），余仓追5R或反向变色'));
+          await feishuSend(cardTouch(t, '3R', t.t3, `单手追踪：止损已上移至锁盈 +${pushR}R（${t.stop}），余仓追5R或反向变色`));
           notes.push(`${t.name} 3R（单手锁盈）`);
         } else {              // 师姐方案：3R平一半，余仓止损推保本
           const h = Math.max(1, Math.floor(t.lots / 2));
@@ -1531,23 +1570,36 @@ async function modeScan(slot) {
         const pb = partialDayBar(min3Cache.get(spec.code), today, prevTd);
         if (pb) {
           const dir = term.trend;
+          const v2 = v2On(today);
           const breakTrig = dir === 'long' ? pb.l < term.trig : pb.h > term.trig;
           const newExtreme = dir === 'long' ? pb.h > term.base.px : pb.l < term.base.px;
-          // 逆色激活过滤（同日线口径）：当日K雏形已收反向色则不生成信号
-          let oppColor = false, pbColor = '';
+          // 逆色激活（同日线口径）：当日K雏形收反向色时，v2 需 pen≥k×ATR14 才放行
+          let oppColor = false, pbColor = '', blocked = false;
           if (SETTINGS.filter_opp_color) {
             const seq = bars.map(b => b.c).concat([pb.c]);
             const e5 = ema(seq, 5), e10 = ema(seq, 10), e20 = ema(seq, 20);
             const li = seq.length - 1;
             pbColor = (e5[li] > e10[li] && e5[li] > e20[li]) ? 'R' : (e5[li] < e10[li] && e5[li] < e20[li]) ? 'G' : 'W';
             oppColor = (dir === 'long' && pbColor === 'G') || (dir === 'short' && pbColor === 'R');
+            const segForPen = dir === 'long' ? pb.l : pb.h;
+            const pen = dir === 'long' ? (term.trig - segForPen) : (segForPen - term.trig);
+            const atr14 = v2 ? atr14Daily(bars.concat([pb]), bars.length) : 0;
+            blocked = oppColor && !(v2 && oppGatePass(pen, atr14));
           }
-          if (breakTrig && !newExtreme && oppColor) {
-            console.log(`  ${spec.name} 盘中破触发线${term.trig}，但当日K雏形收${pbColor}色（与${dir === 'long' ? '多' : '空'}反向），逆色激活不生成信号`);
+          // 结构过滤（同日线口径）
+          const badStruct = v2 && !!STRAT.no_lower_high && (
+            (dir === 'long' && term.lastLongBase != null && term.base.px <= term.lastLongBase) ||
+            (dir === 'short' && term.lastShortBase != null && term.base.px >= term.lastShortBase));
+          if (breakTrig && !newExtreme && blocked) {
+            console.log(`  ${spec.name} 盘中破触发线${term.trig}，但当日K雏形收${pbColor}色（与${dir === 'long' ? '多' : '空'}反向）且破位力度不足，逆色激活不生成信号`);
           }
-          if (breakTrig && !newExtreme && !oppColor) {
+          if (breakTrig && !newExtreme && badStruct) {
+            console.log(`  ${spec.name} 盘中破触发线${term.trig}，但段基准未高于/低于上一同向段（结构过滤），不生成信号`);
+          }
+          if (breakTrig && !newExtreme && !blocked && !badStruct) {
             const seg = dir === 'long' ? pb.l : pb.h;
-            const stop0 = dir === 'long' ? seg - 3 * spec.tick : seg + 3 * spec.tick;
+            const buf = v2Buf(v2) * spec.tick;
+            const stop0 = dir === 'long' ? seg - buf : seg + buf;
             const R0 = dir === 'long' ? pb.c - stop0 : stop0 - pb.c;
             if (R0 > 0) {
               signals.push({
@@ -1556,7 +1608,8 @@ async function modeScan(slot) {
                 ref: pb.c, stop: stop0, R: R0,
                 t3: dir === 'long' ? pb.c + 3 * R0 : pb.c - 3 * R0,
                 t5: dir === 'long' ? pb.c + 5 * R0 : pb.c - 5 * R0,
-                seg, voidPx: term.base.px, intraday: true
+                seg, voidPx: term.base.px, intraday: true,
+                strat: v2 ? V2_TAG : null
               });
               console.log(`  ◆ 盘中激活: ${spec.name} 当日K(昨夜+今昼 高${pb.h}低${pb.l}) 已破触发线${term.trig}`);
             }
@@ -1587,7 +1640,9 @@ async function modeScan(slot) {
       // V2优化：止损宽度 = 区极值 ± 0.5×ATR14(3分钟)，随品种波动率自适应（原固定±3跳，回测PF 1.29→1.46）
       // 失败回退：拉不到3分钟数据则沿用日线状态机的±3跳止损
       const atrMult = SETTINGS.stop_atr_mult ?? 0.5;
-      let stop = s.stop, R = s.R, t3 = s.t3, t5 = s.t5, stopNote = '3跳';
+      const isV2 = !!s.strat && s.strat === V2_TAG;
+      const minBuf = v2Buf(isV2) * (spec.tick || 0);   // v2：止损缓冲下限抬到 8 跳（生产 ATR 覆盖取二者较大）
+      let stop = s.stop, R = s.R, t3 = s.t3, t5 = s.t5, stopNote = `${v2Buf(isV2)}跳`;
       if (atrMult > 0) {
         try {
           if (!min3Cache.has(spec.code)) {
@@ -1598,7 +1653,7 @@ async function modeScan(slot) {
           }
           const a = atrLast(min3Cache.get(spec.code));
           if (a > 0) {
-            const pad = atrMult * a;
+            const pad = Math.max(atrMult * a, minBuf);
             const st = s.dir === 'long' ? s.seg - pad : s.seg + pad;
             const r2 = s.dir === 'long' ? s.ref - st : st - s.ref;
             if (r2 > 0) {
@@ -1635,7 +1690,8 @@ async function modeScan(slot) {
         afford, avail: Math.round(availMargin),          // 2026-11-06：资金不足照常推送，仅标注
         equity: Math.round(equity),
         remind_date: effSlot === 'night' ? await nextTradingDay(today) : today,
-        status: 'pending', created: nowStr()
+        status: 'pending', created: nowStr(),
+        strat: s.strat || null   // 策略版本：'combo' = 三合一组合；null = 旧规则（现有信号不动）
       };
       // 2026-11-09 出生即作废（夜盘缺口）：23:00 扫描生成的信号，夜盘行情已归入次一交易日，
       // 没有参与上面的极值/止损计算；若夜盘已把止损打穿，这信号一出生就是废单，不能推提醒。
@@ -1979,7 +2035,8 @@ async function modeFeedback() {
           mult: spec.mult, half_done: false, realized: 0, status: 'open',
           margin1: Math.round(entry * spec.mult * marginRate(spec)),
           fees: Math.round(feePerLot(spec, entry) * lots * 100) / 100,
-          retry: true, fb: body.slice(0, 100)
+          retry: true, fb: body.slice(0, 100),
+          strat: p.strat || null   // 继承信号版本：试错单同样按信号规则跟踪
         };
         ledger.trades.push(t);
         // 原信号关闭：改记试错单后，原 pending 不该再被"跟进提醒/超期"追着发卡
@@ -2044,16 +2101,19 @@ async function modeFeedback() {
         mult: spec.mult, half_done: false, realized: 0, status: 'open',
         margin1: Math.round(entry * spec.mult * marginRate(spec)),
         fees: Math.round(feePerLot(spec, entry) * lots * 100) / 100,
-        manual: true, fb: body.slice(0, 100)
+        manual: true, fb: body.slice(0, 100),
+        // 2026-12-27：自选单也纳入三合一组合的离场规则（3R 后单手锁 +3R），与信号持仓全局一致。
+        // 自选单是手动新登记、无历史包袱，不受 effective_from 门控；回退时把 strategy_combo.enabled 设 false 即可全局复原。
+        strat: STRAT.enabled ? V2_TAG : null
       };
       ledger.trades.push(t);
       processed = true;
-      console.log(`  ★ 自选登记 ${t.id}：${t.name} ${t.contract} ${dir === 'long' ? '多' : '空'} ${lots}手 @${entry} 止损${stop}`);
+      console.log(`  ★ 自选登记 ${t.id}：${t.name} ${t.contract} ${dir === 'long' ? '多' : '空'} ${lots}手 @${entry} 止损${stop}${t.strat ? '（三合一组合离场）' : ''}`);
       const inPool = POOL.some(s => s.code === hit.code);
       await feishuSend(cardFbAck('【擒龙手】自选单已入账 ' + t.id, [
         `**${t.name} ${t.contract}** ${dir === 'long' ? '多' : '空'} **${lots} 手 @ ${entry}**（非信号自选单）`,
         `止损 ${stop}｜1R=${Math.round(R * 100) / 100}点｜3R=${Math.round(t.t3 * 100) / 100}｜5R=${Math.round(t.t5 * 100) / 100}`,
-        `云端将按你给的止损跟踪止损/3R/5R/变色并提醒；提前离场回复：**平仓 #${t.id} 实际价**`,
+        `云端将按你给的止损跟踪止损/3R/5R/变色并提醒（三合一组合：3R 后单手锁盈 +${v2PushR(t)}R）；提前离场回复：**平仓 #${t.id} 实际价**`,
         inPool ? '' : '⚠ 该品种不在当前生产池：仅记账并跟踪止损/3R/5R，不会推送 K3 信号。'
       ].filter(Boolean), 'green'));
     }
@@ -2103,7 +2163,8 @@ async function modeFeedback() {
         t3: entry + 3 * sgn * R, t5: entry + 5 * sgn * R,
         mult: spec.mult, half_done: false, realized: 0, status: 'open',
         fees: Math.round(feePerLot(spec, entry) * lots * 100) / 100,
-        fb: body.slice(0, 100)
+        fb: body.slice(0, 100),
+        strat: p.strat || null   // 继承信号版本：仅 combo 信号成交的持仓按 +3R 推损
       };
       ledger.trades.push(t);
       p.status = 'filled'; p.trade = t.id;
