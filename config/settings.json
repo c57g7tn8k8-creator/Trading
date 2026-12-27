@@ -17,5 +17,14 @@
   "stop_atr_mult": 0.5,
   "margin_broker_add": 0.015,
   "filter_opp_color": true,
-  "filter_opp_color_note": "逆色激活过滤（2026-10-21）：操作区激活当根bar收反向色（多头信号收绿/空头信号收红）不生成信号。一年回测：逆色激活31信号胜率仅17.4%/PF0.97/净-196元；过滤后胜率37.7%→42.4%、PF1.64→1.86。设 false 关闭。"
+  "filter_opp_color_note": "逆色激活过滤总开关（2026-10-21）：操作区激活当根bar收反向色（多头信号收绿/空头信号收红）不生成信号。一年回测：逆色激活31信号胜率仅17.4%/PF0.97/净-196元；过滤后胜率37.7%→42.4%、PF1.64→1.86。设 false 则完全不过滤。2026-12-27 起由 strategy_combo.opp_gate_pen_atr 改为「附加条件放行」，本开关仍为总闸。",
+  "strategy_combo": {
+    "enabled": true,
+    "effective_from": "2026-12-28",
+    "opp_gate_pen_atr": 1,
+    "no_lower_high": true,
+    "stop_tick_buf": 8,
+    "push_r": 3,
+    "note": "三合一组合（2026-12-27 定案，全品种/2万口径 8年回测）：①逆色激活由一刀切禁止改为附加放行，破触发线幅度 pen≥opp_gate_pen_atr×日线ATR14 才发信号；②结构过滤 no_lower_high，当前段基准不高于（多头）/不低于（空头）上一个同向段基准时禁止激活；③止损缓冲由 3 跳改为 stop_tick_buf 跳，生产 ATR 覆盖取 max(0.5×ATR14, N跳)；④3R 后单手锁盈由 +2R 改为 push_r R。仅对 effective_from 当日及之后生成的信号生效：新信号打 strat='combo' 标记，成交继承到持仓；此前 pending 信号与 open 持仓无此标记，继续按旧规则执行，做到现有持仓和信号均不动。回测（72品种/¥20,000/8.84年）：PF 1.01→1.14、净盈亏 +25,204→+67,821、最大回撤 75,105→36,550、收益/回撤比 1.86；¥50,000 样本外与剔除2026两口径同为最优。 2026-12-27 补充：自选单（手动新登记，无历史包袱）不受 effective_from 门控，enabled=true 时同样打 combo 标记，3R 后单手锁盈 +3R，与信号持仓离场规则全局一致；整体回退把 enabled 设 false 即可。"
+  }
 }
